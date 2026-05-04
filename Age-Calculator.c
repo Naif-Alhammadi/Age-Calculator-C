@@ -5,8 +5,12 @@
 #include<string.h>
 #include<time.h>
 
+// sizeof input idexes
+#define DATE_SIZE_FORMAT 10
+
 // take the last two digits of the date variable
 const size_t DIGITS = 100;
+
 
 // separate date to (year, month, day)
 typedef struct
@@ -27,39 +31,27 @@ typedef enum
 } date_status;
 
 // function prototypes
-bool check(char date[]);
+char *user_input();
+bool check_input_date_validation(const char user_date[]);
+void current_date(Date *current);
+bool check(const char date[]);
 size_t local_user_date(char user_date[]);
 void dates(Date *date, size_t local_date);
 date_status check_date(const Date *date);
-date_status check_life_status(const Date *date, size_t cyear, size_t cmonth, size_t cday);
+date_status check_life_status(const Date *date, const Date current_date);
 void report_date_status(date_status status);
-void calculate_person_date(Date *date, size_t cyear, size_t cmonth, size_t cday);
+void calculate_person_date(Date *date, Date current_date);
 size_t dmonth(size_t month, size_t year);
 
 
 int main(void)
 {
-	// take current date
-	time_t t;
-	struct tm *tm_info;
-	// take date in seconds
-	time(&t);
-	// transformation into a understandable date
-	tm_info = localtime(&t);
-	// extraction date
-	size_t current_day = tm_info->tm_mday;
-	size_t current_month = tm_info->tm_mon + 1;
-	size_t current_year = tm_info->tm_year + 1900;
-	
-	
-	// take user date
-	char user_date [20];
-	// check user input
-	do
-	{
-	printf(" Enter your date like this YYYY/MM/DD ");	scanf("%s", user_date);
-	}
-	while(!check(user_date) || strlen(user_date) != 10 || user_date[4] != '/' || user_date[7] != '/');
+	// take current date (day, month, year)
+	Date mean_time_date;
+	current_date(&mean_time_date);
+
+	// take user input
+	char *user_date = user_input();
 	
 	// take the user date into a variable
 	size_t local_date = local_user_date(user_date);
@@ -75,22 +67,62 @@ int main(void)
 		return 1;
 	}
 	
-	if(check_life_status(&date, current_year, current_month, current_day) != DATA_OK)
+	if(check_life_status(&date, mean_time_date) != DATA_OK)
 	{
-        report_date_status(check_life_status(&date, current_year, current_month, current_day));
 		return 1;
 	}
 	
 	// calculate person date	
-	calculate_person_date(&date, current_year, current_month, current_day);
+	calculate_person_date(&date, mean_time_date);
 	
 	// print person date
 	printf("  Age:\n  %02zu years %02zu months %02zu days\n", date.year, date.month, date.day);
-	
+}
+
+//take user input
+char *user_input()
+{
+	// take user input
+	static char user_date[DATE_SIZE_FORMAT];
+
+	// check user input
+	do
+	{
+	printf(" Enter your date like this YYYY/MM/DD ");	scanf("%10s", user_date);
+	}
+	while(!check_input_date_validation(user_date));
+
+	// return input value
+	return user_date;
+}
+
+// check valid input
+bool check_input_date_validation(const char user_date[])
+{
+	if(check(user_date) && strlen(user_date) == DATE_SIZE_FORMAT && user_date[4] == '/' && user_date[7] == '/')
+	{
+		return true;
+	}
+	return false;
+}
+
+// take curren day month year 
+void current_date(Date *current)
+{
+	time_t t;
+	struct tm *tm_info;
+	// take date in seconds
+	time(&t);
+	// transformation into a understandable date
+	tm_info = localtime(&t);
+	// extraction date
+	current->day = tm_info->tm_mday;
+	current-> month = tm_info->tm_mon + 1;
+	current->year = tm_info->tm_year + 1900;
 }
 
 // check if input is numeric
-bool check(char date[])
+bool check(const char date[])
 {
 	for(int i=0, n = strlen(date); i < n; i++)
 	{
@@ -176,7 +208,7 @@ date_status check_date(const Date *date)
 	}
 	
 	// check day
-	if(date->day >= 31 || date->day <= 0)
+	if(date->day > dmonth(date->month, date->year) || date->day <= 0)
 	{
 		return ERR_INVALID_DAY;
 	}
@@ -184,24 +216,24 @@ date_status check_date(const Date *date)
 }
 
 // check person life state
-date_status check_life_status(const Date *date, size_t cyear, size_t cmonth, size_t cday)
+date_status check_life_status(const Date *date, const Date current_date)
 {
 	// check the year
-	if(cyear < date->year)
+	if(current_date.year < date->year)
 	{
 			printf(" You have not borned yet D)\n (double check the year)\n");
 			return ERR_NOT_BORN_YET;
 	}
-	else if(cyear == date->year && cmonth < date->month)
+	else if(current_date.year == date->year && current_date.month < date->month)
 	{
 		printf(" You have not borned yet D)\n (double check the year)\n");
 			return ERR_NOT_BORN_YET;
 	}
 	
 	// check the month
-	if(cmonth == date->month && cday < date->day)
+	if(current_date.month == date->month && current_date.day < date->day && current_date.year == date->year)
 	{
-			printf(" You have not borned yet D)\n (double check the year)\n");
+			printf(" You have not borned yet D)\n (double check the month)\n");
 			return ERR_NOT_BORN_YET;
 	}
 	return DATA_OK;
@@ -221,7 +253,7 @@ void report_date_status(date_status status)
         break;
 
         case ERR_INVALID_DAY:
-        printf(" day is not available, Day must be between 1 and 31.\n");
+        printf(" day is not available, Day must be between 1 and 31 and between 28 - 29 for FEB.\n");
 
         case DATA_OK:
 
@@ -230,7 +262,7 @@ void report_date_status(date_status status)
 }
 
 // calculate person date
-void calculate_person_date(Date *date, size_t cyear, size_t cmonth, size_t cday)
+void calculate_person_date(Date *date, Date current_date)
 {
 	// intialize variables
 	size_t day = date->day;
@@ -238,22 +270,22 @@ void calculate_person_date(Date *date, size_t cyear, size_t cmonth, size_t cday)
 	size_t year = date->year;
 	
 	// check for borrowing
-	if(cday < day)
+	if(current_date.day < day)
 	{
-		cmonth--;
-		cday += dmonth(cmonth, cyear);
+		current_date.month--;
+		current_date.day += dmonth(current_date.month, current_date.year);
 	}
 	
-	if(cmonth < month)
+	if(current_date.month < month)
 	{
-		cyear--;
-		cmonth += 12;
+		current_date.year--;
+		current_date.month += 12;
 	}
 	
 	// calculate person birth date
-	year = cyear - year;
-	month = cmonth - month;
-	day = cday - day;
+	year = current_date.year - year;
+	month = current_date.month - month;
+	day = current_date.day - day;
 	
 	// revaluation
 	date->day = day;
